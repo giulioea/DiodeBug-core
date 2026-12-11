@@ -1,0 +1,8 @@
+.env
+.env.*
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+diodebug-report/
+.DS_Store

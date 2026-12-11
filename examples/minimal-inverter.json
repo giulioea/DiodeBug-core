@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "design": {"name": "Minimal 3.3 V inverter", "description": "Synthetic demonstration circuit"},
+  "components": [
+    {"id": "u1", "ref": "U1", "value": "SN74LVC1G04DBVR", "footprint": "SOT-23-5 DBV", "fields": {"Manufacturer": "Texas Instruments", "Manufacturer Part Number": "SN74LVC1G04DBVR"}, "pins": [{"number":"1","name":"NC","connection_status":"explicit_unconnected"},{"number":"2","name":"A"},{"number":"3","name":"GND"},{"number":"4","name":"Y"},{"number":"5","name":"VCC"}]},
+    {"id": "c1", "ref": "C1", "value": "100nF", "footprint": "0603"},
+    {"id": "r1", "ref": "R1", "value": "10k", "footprint": "0603"}
+  ],
+  "nets": [
+    {"id":"vcc","name":"+3V3","connections":[{"component_id":"u1","pin":"5"},{"component_id":"c1","pin":"1"}]},
+    {"id":"gnd","name":"GND","connections":[{"component_id":"u1","pin":"3"},{"component_id":"c1","pin":"2"},{"component_id":"r1","pin":"2"}]},
+    {"id":"input","name":"INPUT","connections":[{"component_id":"u1","pin":"2"},{"component_id":"r1","pin":"1"}]},
+    {"id":"output","name":"OUTPUT","connections":[{"component_id":"u1","pin":"4"}]}
+  ]
+}
