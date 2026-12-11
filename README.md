@@ -5,6 +5,21 @@ evidence-linked findings. It accepts KiCad S-expression netlists, EDIF, WireList
 and DiodeBug JSON netlists. Run it locally with your own Gemini or OpenRouter API
 credentials.
 
+## Supported netlists
+
+DiodeBug detects the format from the file contents. Export a text netlist
+from your CAD tool and use `diodebug inspect PATH` to check it locally.
+
+| Format | Accepted input |
+| --- | --- |
+| KiCad | S-expression netlist export, versions D and E. Use the KiCad format or `kicad-cli sch export netlist --format kicadsexpr`. Export without nonempty groups or variants. |
+| EDIF | EDIF 2 0 0 with a flat PCB `NETLIST` view. Hierarchical EDIF, arrays, and bundles are unsupported. |
+| Wire List | Text beginning with `Wire List` and containing both `<<< Component List >>>` and `<<< Wire List >>>` sections. |
+| DiodeBug JSON | Graph schema `1.0` with `components` and `nets` arrays. See [the bundled example](examples/minimal-inverter.json). |
+
+Text inputs are limited to 2 MiB. KiCad XML, SPICE, and native schematic or
+PCB layout files are unsupported as direct inputs.
+
 ## Install
 
 Use Python 3.11 or newer on macOS or Linux.
