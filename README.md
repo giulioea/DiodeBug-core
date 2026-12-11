@@ -37,8 +37,10 @@ diodebug inspect examples/minimal-inverter.json
 
 ## Run a review
 
-Configure your Gemini API key in the shell or your local environment. Gemini
-requests send circuit context and evidence to Google and can incur charges.
+Configure your Gemini API key in the shell or copy `.env.example` to `.env` in
+your working directory (see [`.env.example`](.env.example) for mandatory vs.
+optional variables). Gemini requests send circuit context and evidence to Google
+and can incur charges.
 
 ```sh
 export DIODEBUG_BACKEND=gemini
