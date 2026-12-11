@@ -6,5 +6,4 @@ tests, and configuration changes.
 
 Update `diodebug/__init__.py` (`__version__`) before committing or pushing.
 Use a patch increment by default, a minor increment for backward-compatible
-features, and a major increment for breaking releases. Both the package and
-the application footer use this value. Verify the footer after deployment.
+features, and a major increment for breaking releases. Verify the version with `diodebug --version` and check that the built wheel uses the same value.

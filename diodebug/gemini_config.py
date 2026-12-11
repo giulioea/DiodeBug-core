@@ -35,3 +35,14 @@ def model_pricing(settings, model):
             'gemini-3.8-flash': flash,
             'gemini-2.5-flash-lite': (.1, .4, .035),
             'gemini-3.5-flash-lite': (.3, 2.5, .014)}.get(model)
+
+
+def gemini_estimate(settings, model, usage, *, search_queries=0):
+    rates = model_pricing(settings, model)
+    counts = usage
+    if rates is None or not {'input_tokens', 'output_tokens'} <= counts.keys() or search_queries is None:
+        return None
+    # Standard list-price estimate before any free quotas or caching discounts.
+    return ((counts['input_tokens'] * rates[0] +
+             (counts['output_tokens'] + counts.get('reasoning_tokens', 0)) * rates[1]) / 1_000_000
+            + search_queries * rates[2])

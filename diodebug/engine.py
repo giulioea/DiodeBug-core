@@ -194,10 +194,10 @@ class Engine:
                 self._run(review_id)
         except TimeoutError:
             self.store.execute("UPDATE tasks SET status='pending' WHERE review_id=? AND status='running'",(review_id,))
-            self.store.update(review_id,status='interrupted',owner=None,error='Review active processing time limit reached; interrupted requests may have been charged. Waiting for your input does not count toward this limit.')
+            self.store.update(review_id,status='interrupted',error='Review active processing time limit reached; interrupted requests may have been charged.')
         except Exception as exc:
             self.store.execute("UPDATE tasks SET status='pending' WHERE review_id=? AND status='running'",(review_id,))
-            self.store.update(review_id,status='interrupted' if isinstance(exc,InterruptedError) else 'failed',owner=None,error=self.provider.scrub(str(exc))[:2000])
+            self.store.update(review_id,status='interrupted' if isinstance(exc,InterruptedError) else 'failed',error=self.provider.scrub(str(exc))[:2000])
         finally:
             self.store.finish_execution(review_id)
             from .accounting import log_accounting
@@ -274,8 +274,8 @@ class Engine:
             self.store.update(review_id, final=result.model_dump())
             self.provider.check_budget(review)
             write_report(self.store, review_id)
-            self.store.update(review_id,status='completed',stage='completed',owner=None)
+            self.store.update(review_id,status='completed',stage='completed')
         except Exception as exc:
             self.store.execute("UPDATE tasks SET status='pending' WHERE review_id=? AND status='running'", (review_id,))
             self.store.update(review_id,status='interrupted' if isinstance(exc,InterruptedError) else 'failed',
-                              error=self.provider.scrub(str(exc))[:2000],owner=None)
+                              error=self.provider.scrub(str(exc))[:2000])

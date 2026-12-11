@@ -1,6 +1,7 @@
 """Run whole-circuit reviews through an installed, signed-in local agent."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -32,7 +33,7 @@ class AgentReport(StrictModel):
     limitations: list[str]
 
 
-def native_review(backend, graph, description, pdf_paths, model=None):
+def native_review(backend, graph, description, pdf_paths, model=None, *, verbose=False):
     if len(pdf_paths) > 5:
         raise ValueError('Supply up to five datasheets.')
     documents = {}
@@ -67,7 +68,7 @@ def native_review(backend, graph, description, pdf_paths, model=None):
         'Leave citations empty if there is no datasheet evidence and document any gaps in limitations. '
         'Return the requested report as JSON.\n\n' + data
     )
-    report = run_native_agent(backend, prompt, model)
+    report = run_native_agent(backend, prompt, model, verbose=verbose)
     for finding in report.findings:
         if not finding.refs or any(ref not in graph['components'] for ref in finding.refs):
             raise ProviderError('Agent report contains an unknown or missing component reference.')
@@ -83,7 +84,22 @@ def native_review(backend, graph, description, pdf_paths, model=None):
     return report
 
 
-def run_native_agent(backend, prompt, model):
+def native_failure(message, details, verbose):
+    if not verbose:
+        return ProviderError(message + ' Use --verbose for CLI details.')
+    details = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', details)
+    details = re.sub(r'[^\x20-\x7e\n\t]', '', details)
+    details = re.sub(r'(?i)bearer [^\s,;]+|(?:sk-|AIza|ghp_)[\w-]{12,}', '[redacted]', details)
+    details = re.sub(
+        r"""(?i)([\w-]*(?:api[_-]?key|token|password|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&",}]+)""",
+        r'\1[redacted]', details)
+    for name in ('OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY'):
+        if (secret := os.environ.get(name)):
+            details = details.replace(secret, '[redacted]')
+    return ProviderError(message + ('\n' + details.strip()[-2000:] if details.strip() else ''))
+
+
+def run_native_agent(backend, prompt, model, *, verbose=False):
     binary_name = 'agy' if backend == 'antigravity' else 'codex'
     binary = shutil.which(binary_name)
     if not binary:
@@ -122,15 +138,16 @@ def run_native_agent(backend, prompt, model):
             response = subprocess.run(command, input=prompt, text=True, cwd=cwd,
                                       env=env, capture_output=True, timeout=600)
             if response.returncode:
-                raise ProviderError(
-                    f'{binary_name} could not complete the review. Check its login, selected model and quota.')
+                raise native_failure(f'{binary_name} exited with code {response.returncode}. Check its login, model and quota.',
+                                     response.stderr, verbose)
             if backend == 'codex':
                 raw = output.read_text(encoding='utf-8')
             else:
                 events = (json.loads(line) for line in response.stdout.splitlines() if line.strip())
                 envelope = next((event['result'] for event in events if event['event'] == 'result'), {})
                 if envelope.get('status') != 'SUCCESS':
-                    raise ProviderError('Antigravity could not complete the review. Check its login, model and quota.')
+                    raise native_failure('Antigravity could not complete the review. Check its login, model and quota.',
+                                         str(envelope.get('error', '') or response.stderr), verbose)
                 raw = envelope.get('structured_output') or envelope['response']
             return AgentReport.model_validate_json(raw) if isinstance(raw, str) else AgentReport.model_validate(raw)
     except subprocess.TimeoutExpired as error:

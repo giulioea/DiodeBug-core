@@ -7,6 +7,8 @@ credentials.
 
 [DiodeBug landing page](https://diodebug.com/)
 
+Use `diodebug --version` to identify the installed release. See the [changelog](CHANGELOG.md).
+
 ## Supported netlists
 
 DiodeBug detects the format from the file contents. Export a text netlist
@@ -71,6 +73,9 @@ These modes send the normalized netlist, your description, and bounded excerpts
 of supplied PDFs to the selected agent. They produce Markdown and JSON reports
 and flag missing evidence. The Gemini and OpenRouter modes use the separate
 multi-stage API review pipeline with automatic datasheet discovery.
+
+Reviews print a start message to stderr. If a local agent fails, rerun with
+`--verbose` to see its diagnostic output.
 
 Your vendor account controls usage quotas and any overages. These integrations
 are for local review. There is no API fallback and no pooled subscription access

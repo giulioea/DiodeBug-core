@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .analytics import gemini_estimate
+from .gemini_config import gemini_estimate
 from .db import atomic_json, identifier, now
 from .provider import ProviderError, deadline
 from .models import response_schema
@@ -20,10 +20,10 @@ class Gemini:
     def model_info(self, model, refresh=False):
         rates = model_pricing(self.settings, model)
         if rates is None:
-            raise ProviderError('Administrator must configure verified Gemini input/output/search prices before enabling reviews.')
+            raise ProviderError('Configure input, output and search prices for the selected Gemini model.')
         return {'id': model,'checked_at':now(),'stale':False,'context_length':1048576,
                 'pricing':{'prompt':str(rates[0]/1e6),'completion':str(rates[1]/1e6)},
-                'pricing_source':'Published Google standard-tier estimates or default-model administrator overrides; actual charges may differ.'}
+                'pricing_source':'Published Google standard-tier estimates or default-model overrides; actual charges may differ.'}
 
     def scrub(self, value):
         if isinstance(value, str):
@@ -42,7 +42,7 @@ class Gemini:
                 validator(result)
             return result
         if not self.ready():
-            raise ProviderError('Gemini is not configured by the administrator.')
+            raise ProviderError('Set GEMINI_API_KEY before starting a Gemini review.')
         parts = [types.Part.from_text(text=json.dumps(payload,ensure_ascii=False))]
         size = 0
         for document in documents:
@@ -55,7 +55,7 @@ class Gemini:
         attempt_id = identifier()
         folder = self.store.folder(review['id'])/'attempts'/attempt_id
         folder.mkdir(parents=True)
-        self.store.begin_gemini_attempt(attempt_id, review, task_key, self.settings)
+        self.store.begin_attempt(attempt_id, review, task_key)
         client = None
         received = False
         try:

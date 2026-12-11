@@ -46,9 +46,23 @@ def test_codex_api_login_is_rejected(monkeypatch):
 
 
 def test_native_review_rejects_unknown_component(monkeypatch):
-    graph = parse_netlist(Path('examples/minimal-inverter.json').read_bytes())
+    graph = parse_netlist((Path(__file__).resolve().parents[1] / 'examples/minimal-inverter.json').read_bytes())
     finding = native.AgentFinding(title='Invalid', refs=['missing'], explanation='Unknown.', citations=[])
     monkeypatch.setattr(native, 'run_native_agent',
-                        lambda *args: native.AgentReport(summary='Reviewed.', findings=[finding], limitations=[]))
+                        lambda *args, **kwargs: native.AgentReport(summary='Reviewed.', findings=[finding], limitations=[]))
     with pytest.raises(ProviderError, match='component reference'):
         native.native_review('antigravity', graph, '', [])
+
+
+def test_verbose_vendor_failure_is_bounded_and_redacted(monkeypatch):
+    monkeypatch.setattr(native.shutil, 'which', lambda name: '/fake/' + name)
+    monkeypatch.setenv('GEMINI_API_KEY', 'sample-credential')
+    monkeypatch.setattr(native.subprocess, 'run', lambda command, **options:
+                        CompletedProcess(command, 1, '', 'Quota exhausted. Authorization: Bearer sample-credential; api_key="another-credential"'))
+    with pytest.raises(ProviderError, match='Use --verbose') as quiet:
+        native.run_native_agent('antigravity', 'Review the circuit.', None)
+    assert 'Quota exhausted' not in str(quiet.value)
+    with pytest.raises(ProviderError, match='Quota exhausted') as verbose:
+        native.run_native_agent('antigravity', 'Review the circuit.', None, verbose=True)
+    assert 'sample-credential' not in str(verbose.value)
+    assert 'another-credential' not in str(verbose.value)

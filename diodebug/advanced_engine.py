@@ -158,7 +158,7 @@ class AdvancedEngine:
                 raise ValueError('Uncertain findings must remain low confidence.')
         store.update(rid,final=final.model_dump())
         write_report(store,rid)
-        store.update(rid,status='completed',stage='completed',owner=None,error=None)
+        store.update(rid,status='completed',stage='completed',error=None)
 
     def verify_sources(self, review, sources, parts, documents):
         store = self.store

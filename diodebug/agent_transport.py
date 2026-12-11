@@ -3,8 +3,8 @@ import json
 
 import httpx
 
-from .analytics import gemini_estimate
-from .db import atomic_json, identifier, now
+from .gemini_config import gemini_estimate
+from .db import atomic_json, identifier
 from .provider import API, ProviderError, deadline, openrouter_error
 
 
@@ -18,10 +18,7 @@ def turn(boundary, review, key, request, validator):
     aid = identifier()
     folder = store.folder(review['id'])/'attempts'/aid
     folder.mkdir(parents=True)
-    if review['settings']['backend'] == 'gemini':
-        store.begin_gemini_attempt(aid, review, key, boundary.settings)
-    else:
-        store.execute("INSERT INTO attempts (id,review_id,task_key,status,started,model) VALUES (?,?,?,'sending',?,?)", (aid,review['id'],key,now(),review['model']))
+    store.begin_attempt(aid, review, key)
     received = False
     try:
         if review['settings']['backend'] == 'openrouter':

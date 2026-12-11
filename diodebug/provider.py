@@ -152,7 +152,7 @@ class OpenRouter:
                 validator(result)
             return result
         if not self.settings.api_key:
-            raise ProviderError("Set OPENROUTER_API_KEY in DiodeBug/.env before starting an analysis.")
+            raise ProviderError("Set OPENROUTER_API_KEY before starting an OpenRouter review.")
         content = [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]
         total_bytes = 0
         for document in documents:
@@ -194,8 +194,7 @@ class OpenRouter:
         attempt_id = identifier()
         folder = self.store.folder(review["id"]) / "attempts" / attempt_id
         folder.mkdir(parents=True)
-        self.store.execute("INSERT INTO attempts (id,review_id,task_key,status,started,model) VALUES (?,?,?,'sending',?,?)",
-                           (attempt_id, review["id"], task_key, now(), review["model"]))
+        self.store.begin_attempt(attempt_id, review, task_key)
         response_received = False
         try:
             with deadline(configuration["timeout"]), httpx.Client(transport=self.transport, timeout=configuration["timeout"]) as client:
@@ -315,22 +314,15 @@ class Providers:
     def model_info(self, model, refresh=False, backend=None):
         backend = backend or self.settings.backend
         if backend not in self.settings.enabled_backends or model not in self.settings.models_for(backend):
-            raise ProviderError('Provider/model is not approved by the administrator.')
+            raise ProviderError('The selected model is not configured for this provider.')
         return self.providers[backend].model_info(model, refresh=refresh)
 
     def check_budget(self, review):
         current = self.store.review(review['id'])
-        if self.settings.free_beta and current['settings']['backend'] != 'gemini':
-            raise InterruptedError('This review requires a provider unavailable in the free beta.')
-        if current['stop_requested']:
-            raise InterruptedError('Stopped by administrator. Remote requests already submitted may still incur charges.')
-        if not self.store.rows('SELECT id FROM users WHERE id=? AND enabled=1', (current['user_id'],)):
-            raise InterruptedError('Account disabled.')
         if self.store.execution_seconds(current['id']) >= current['settings']['review_wall_seconds']:
-            raise InterruptedError('Review active processing time limit reached. Waiting for your input does not count toward this limit. Contact the administrator to continue with a new budget.')
-        from .operations import user_bytes
-        if user_bytes(self.store,current['user_id']) > self.settings.max_user_bytes:
-            raise InterruptedError('Account storage limit reached; contact the administrator.')
+            raise InterruptedError('Review time limit reached. Increase DIODEBUG_REVIEW_WALL_SECONDS if needed.')
+        if self.store.review_bytes(current['id']) > self.settings.max_review_bytes:
+            raise InterruptedError('Local review storage limit reached.')
 
     def call(self, review, task_key, *args, **kwargs):
         self.check_budget(review)
@@ -352,7 +344,7 @@ class Providers:
 
     def scrub(self, value):
         if isinstance(value,str):
-            for key in (self.settings.api_key,self.settings.gemini_key,self.settings.session_secret):
+            for key in (self.settings.api_key,self.settings.gemini_key):
                 if key:
                     value=value.replace(key,'[REDACTED]')
         return value
@@ -366,7 +358,7 @@ class Providers:
         if not cached:
             count = self.store.rows('SELECT COUNT(*) AS n FROM attempts WHERE review_id=?',(review['id'],))[0]['n']
             if count >= review['settings']['review_max_calls']:
-                raise InterruptedError('Review call ceiling reached. Contact the administrator before continuing.')
+                raise InterruptedError('Review call ceiling reached. Adjust DIODEBUG_REVIEW_MAX_CALLS if needed.')
         bounded = copy.deepcopy(review)
         remaining = max(1,int(review['settings']['review_wall_seconds']-self.store.execution_seconds(review['id'])))
         bounded['settings']['timeout'] = min(review['settings']['timeout'],remaining)

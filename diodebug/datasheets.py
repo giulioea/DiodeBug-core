@@ -151,12 +151,10 @@ class Datasheets:
                       if not re.search(r"\s", s)}), None)
 
     def ingest(self, raw, part_number, manufacturer="", source_url="manual upload", final_url="", aliases=()):
-        from .operations import user_bytes
         if not self.review_id:
             raise ValueError("A review scope is required.")
-        owner=self.store.review(self.review_id)['user_id']
-        if user_bytes(self.store,owner)+len(raw)>self.provider.settings.max_user_bytes:
-            raise ValueError("Account storage limit reached.")
+        if self.store.review_bytes(self.review_id) + len(raw) > self.provider.settings.max_review_bytes:
+            raise ValueError("Local review storage limit reached.")
         identity = validate_pdf(raw, part_number, aliases)
         document_id = hashlib.sha256(self.review_id.encode() + raw).hexdigest()
         path = self.directory / (document_id + ".pdf")
@@ -270,9 +268,6 @@ class Datasheets:
                     pending = pending or result
                 except (ValueError,httpx.HTTPError,OSError) as exc:
                     errors.append(str(exc))
-        if not urls and getattr(self.provider.settings, 'free_beta', False):
-            return pending or {'id': None, 'identity_confirmed': False,
-                               'note': 'No matching PDF from the supplied datasheet links.'}
         if not urls:
             from .provider import ProviderError
             try:
