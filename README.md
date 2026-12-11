@@ -5,6 +5,8 @@ evidence-linked findings. It accepts KiCad S-expression netlists, EDIF, WireList
 and DiodeBug JSON netlists. Run it locally with your own Gemini or OpenRouter API
 credentials.
 
+[DiodeBug landing page](https://diodebug.com/)
+
 ## Supported netlists
 
 DiodeBug detects the format from the file contents. Export a text netlist
@@ -51,6 +53,30 @@ Successful runs discard the temporary working database and downloaded PDFs.
 
 The bundled inverter is a synthetic example. Review findings and coverage
 before acting on the report. An empty findings list does not certify a design.
+
+## Use an existing Antigravity or Codex login
+
+These optional local modes run the installed vendor CLI as a complete review
+agent. Install the CLI and sign in first. For Codex, use ChatGPT sign-in.
+No API keys are passed from DiodeBug to these commands.
+
+```sh
+diodebug review examples/minimal-inverter.json --backend antigravity --output antigravity-report
+diodebug review examples/minimal-inverter.json --backend codex --output codex-report
+```
+
+Add `--datasheet path/to/datasheet.pdf` once for each datasheet you want the
+agent to inspect. Use `--model` to select an identifier offered by your CLI.
+These modes send the normalized netlist, your description, and bounded excerpts
+of supplied PDFs to the selected agent. They produce Markdown and JSON reports
+and flag missing evidence. The Gemini and OpenRouter modes use the separate
+multi-stage API review pipeline with automatic datasheet discovery.
+
+Your vendor account controls usage quotas and any overages. These integrations
+are for local review. There is no API fallback and no pooled subscription access
+through DiodeBug Cloud. Use them within the terms and data settings of your
+account. See [Antigravity headless mode](https://antigravity.google/docs/cli/headless/)
+and [Codex non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode).
 
 ## License and security
 

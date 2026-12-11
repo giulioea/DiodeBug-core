@@ -1,6 +1,7 @@
 """Local netlist inspection and circuit reviews."""
 import argparse
 import json
+import os
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
@@ -22,6 +23,9 @@ def main():
     review = sub.add_parser('review', help='Review a netlist with your configured provider')
     review.add_argument('netlist', type=Path)
     review.add_argument('--model')
+    review.add_argument('--backend', choices=('gemini', 'openrouter', 'antigravity', 'codex'))
+    review.add_argument('--datasheet', action='append', type=Path, default=[],
+                        help='Supply a local PDF to a CLI agent. Repeat for additional PDFs.')
     review.add_argument('--description', default='')
     review.add_argument('--output', type=Path, default=Path('diodebug-report'))
     args = parser.parse_args()
@@ -34,11 +38,34 @@ def main():
 
         if args.output.exists():
             raise ValueError('Choose an output directory that does not already exist.')
+        if args.backend in ('antigravity', 'codex'):
+            if os.environ.get('DIODEBUG_HOSTED') == '1' or os.environ.get('DIODEBUG_FREE_BETA') == '1':
+                raise ValueError('Subscription agents are available only for local Core reviews.')
+            from .native_review import native_review
+            report = native_review(args.backend, graph, args.description, args.datasheet, args.model)
+            args.output.mkdir()
+            (args.output / 'report.json').write_text(report.model_dump_json(indent=2) + '\n', encoding='utf-8')
+            lines = ['# DiodeBug circuit review', '', report.summary, '', '## Findings']
+            for finding in report.findings:
+                lines += ['', f'### {finding.title}', '', ', '.join(finding.refs), '', finding.explanation]
+                for citation in finding.citations:
+                    lines += ['', f'{citation.document}, p. {citation.page}', f'> {citation.quote}']
+            if not report.findings:
+                lines += ['', 'No findings reported.']
+            lines += ['', '## Limitations', '', *(f'- {item}' for item in report.limitations)]
+            lines += ['- Review findings require engineering judgment.']
+            (args.output / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            print(args.output / 'report.md')
+            return
+        if args.datasheet:
+            raise ValueError('--datasheet is available for Antigravity and Codex reviews.')
         with TemporaryDirectory(prefix='diodebug-review-') as scratch:
             from dataclasses import replace
             settings = replace(Settings.load(), data_dir=Path(scratch))
             if settings.hosted or settings.free_beta:
                 raise ValueError('Configure the CLI for local use.')
+            if args.backend:
+                settings = replace(settings, backend=args.backend, enabled_backends=(args.backend,))
             configuration = settings.review_settings(settings.backend, args.model)
             store = Store(settings.data_dir)
             provider = Providers(settings, store)
