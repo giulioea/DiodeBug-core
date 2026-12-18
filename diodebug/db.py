@@ -1,11 +1,10 @@
-from contextlib import contextmanager
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
 import time
 import uuid
-
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 
 
 def now():
@@ -20,7 +19,9 @@ def atomic_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp-" + identifier())
     try:
-        temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary.write_text(
+            json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -101,38 +102,65 @@ class Store:
         if not rows:
             raise KeyError(review_id)
         row = rows[0]
-        for field in ("settings", "graph", "estimate", "decomposition", "aliases", "final"):
+        for field in (
+            "settings",
+            "graph",
+            "estimate",
+            "decomposition",
+            "aliases",
+            "final",
+        ):
             row[field] = json.loads(row[field]) if row[field] else None
         row["settings"].setdefault("backend", "openrouter")
         return row
 
     def update(self, review_id, **fields):
-        allowed = {"status", "stage", "estimate", "decomposition", "aliases", "final", "error"}
+        allowed = {
+            "status",
+            "stage",
+            "estimate",
+            "decomposition",
+            "aliases",
+            "final",
+            "error",
+        }
         if not fields.keys() <= allowed:
             raise ValueError("Invalid review update")
         fields["updated"] = now()
         for key in ("estimate", "decomposition", "aliases", "final"):
             if key in fields:
                 fields[key] = json.dumps(fields[key], ensure_ascii=False)
-        self.execute("UPDATE reviews SET " + ", ".join(f"{key}=?" for key in fields) + " WHERE id=?",
-                     (*fields.values(), review_id))
+        self.execute(
+            "UPDATE reviews SET "
+            + ", ".join(f"{key}=?" for key in fields)
+            + " WHERE id=?",
+            (*fields.values(), review_id),
+        )
 
     def begin_attempt(self, attempt_id, review, key):
-        self.execute("INSERT INTO attempts (id,review_id,task_key,status,started,model) VALUES (?,?,?,'sending',?,?)",
-                     (attempt_id, review['id'], key, now(), review['model']))
+        self.execute(
+            "INSERT INTO attempts (id,review_id,task_key,status,started,model) VALUES (?,?,?,'sending',?,?)",
+            (attempt_id, review["id"], key, now(), review["model"]),
+        )
 
     def finish_attempt(self, attempt_id, status, error=None):
-        self.execute("UPDATE attempts SET status=?,finished=?,error=? WHERE id=? AND status='sending'",
-                     (status, now(), error, attempt_id))
+        self.execute(
+            "UPDATE attempts SET status=?,finished=?,error=? WHERE id=? AND status='sending'",
+            (status, now(), error, attempt_id),
+        )
 
     def review_bytes(self, review_id):
-        return sum(path.stat().st_size for path in self.folder(review_id).rglob('*') if path.is_file())
+        return sum(
+            path.stat().st_size
+            for path in self.folder(review_id).rglob("*")
+            if path.is_file()
+        )
 
     def execution_seconds(self, review_id):
         review = self.review(review_id)
-        elapsed = review['budget_elapsed']
-        if review['budget_started'] is not None:
-            active = max(0, time.time() - review['budget_started'])
+        elapsed = review["budget_elapsed"]
+        if review["budget_started"] is not None:
+            active = max(0, time.time() - review["budget_started"])
             anchor = self._execution_anchors.get(review_id)
             if anchor is not None:
                 active = max(active, time.monotonic() - anchor)
@@ -140,20 +168,28 @@ class Store:
         return elapsed
 
     def begin_execution(self, review_id):
-        changed = self.execute('UPDATE reviews SET budget_started=? WHERE id=? AND budget_started IS NULL', (time.time(),review_id))
+        changed = self.execute(
+            "UPDATE reviews SET budget_started=? WHERE id=? AND budget_started IS NULL",
+            (time.time(), review_id),
+        )
         if not changed:
-            raise ValueError('Review execution is already active.')
+            raise ValueError("Review execution is already active.")
         self._execution_anchors[review_id] = time.monotonic()
 
     def finish_execution(self, review_id, interrupted_at=None):
         review = self.review(review_id)
-        if review['budget_started'] is None:
+        if review["budget_started"] is None:
             return
         if interrupted_at is None:
             elapsed = self.execution_seconds(review_id)
         else:
-            elapsed = review['budget_elapsed'] + max(0, interrupted_at - review['budget_started'])
-        self.execute('UPDATE reviews SET budget_elapsed=?,budget_started=NULL WHERE id=?', (elapsed,review_id))
+            elapsed = review["budget_elapsed"] + max(
+                0, interrupted_at - review["budget_started"]
+            )
+        self.execute(
+            "UPDATE reviews SET budget_elapsed=?,budget_started=NULL WHERE id=?",
+            (elapsed, review_id),
+        )
         self._execution_anchors.pop(review_id, None)
 
     def folder(self, review_id):
@@ -171,11 +207,22 @@ class Store:
             (folder / "original.net").write_bytes(raw)
             atomic_json(folder / "graph.json", graph)
             with self.connect() as db:
-                db.execute("""INSERT INTO reviews
+                db.execute(
+                    """INSERT INTO reviews
                            (id, filename, prompt, status, stage, created, updated, model, settings, graph, estimate)
                            VALUES (?, ?, ?, 'running', 'estimate', ?, ?, ?, ?, ?, ?)""",
-                           (review_id, filename, prompt, now(), now(), settings["model"], json.dumps(settings),
-                            json.dumps(graph), json.dumps(estimate)))
+                    (
+                        review_id,
+                        filename,
+                        prompt,
+                        now(),
+                        now(),
+                        settings["model"],
+                        json.dumps(settings),
+                        json.dumps(graph),
+                        json.dumps(estimate),
+                    ),
+                )
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -183,15 +230,28 @@ class Store:
 
     def details(self, review_id):
         review = self.review(review_id)
-        review["tasks"] = self.rows("SELECT * FROM tasks WHERE review_id=? ORDER BY rowid", (review_id,))
-        review["parts"] = self.rows("SELECT p.*, d.pages, d.filename FROM parts p LEFT JOIN documents d ON d.id=p.document_id WHERE p.review_id=? ORDER BY p.ref", (review_id,))
-        review["attempts"] = self.rows("SELECT * FROM attempts WHERE review_id=? ORDER BY started", (review_id,))
-        review["spent"] = sum(a["cost"] for a in review["attempts"] if a["cost"] is not None)
+        review["tasks"] = self.rows(
+            "SELECT * FROM tasks WHERE review_id=? ORDER BY rowid", (review_id,)
+        )
+        review["parts"] = self.rows(
+            "SELECT p.*, d.pages, d.filename FROM parts p LEFT JOIN documents d ON d.id=p.document_id WHERE p.review_id=? ORDER BY p.ref",
+            (review_id,),
+        )
+        review["attempts"] = self.rows(
+            "SELECT * FROM attempts WHERE review_id=? ORDER BY started", (review_id,)
+        )
+        review["spent"] = sum(
+            a["cost"] for a in review["attempts"] if a["cost"] is not None
+        )
         review["unknown_costs"] = sum(a["cost"] is None for a in review["attempts"])
         review["token_usage"] = {}
         for attempt in review["attempts"]:
             for key, count in json.loads(attempt["usage"] or "{}").items():
                 if key.endswith("tokens") and isinstance(count, (int, float)):
-                    review["token_usage"][key] = review["token_usage"].get(key, 0) + count
-        review["finished_tasks"] = sum(t["status"] == "completed" for t in review["tasks"])
+                    review["token_usage"][key] = (
+                        review["token_usage"].get(key, 0) + count
+                    )
+        review["finished_tasks"] = sum(
+            t["status"] == "completed" for t in review["tasks"]
+        )
         return review

@@ -5,6 +5,8 @@ test dependencies, then run the offline suite.
 
 ```sh
 python -m pip install -e '.[test]'
+ruff check .
+ruff format --check .
 python -m pytest -q
 ```
 

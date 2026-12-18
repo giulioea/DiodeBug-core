@@ -1,44 +1,65 @@
 import re
-from .models import Alias, Part, Subsystem
+
 from .confidence import CONFIDENCE_RULES
+from .models import Alias, Part, Subsystem
+
 
 def electrical_facts(graph):
     pins = {}
-    for (nid, net) in graph['nets'].items():
-        for pin in net['pins']:
-            pins.setdefault(pin['ref'], []).append({'pin': pin['pin'], 'name': pin['name'], 'net_id': nid})
-    parent = {n: n for n in graph['nets']}
+    for nid, net in graph["nets"].items():
+        for pin in net["pins"]:
+            pins.setdefault(pin["ref"], []).append(
+                {"pin": pin["pin"], "name": pin["name"], "net_id": nid}
+            )
+    parent = {n: n for n in graph["nets"]}
 
     def root(n):
         while parent[n] != n:
             parent[n] = parent[parent[n]]
             n = parent[n]
         return n
+
     bridges = []
-    for (ref, c) in graph['components'].items():
+    for ref, c in graph["components"].items():
         ends = pins.get(ref, [])
-        if re.match('^R\\d', c.get('original_ref', ref), re.I) and re.fullmatch('0(?:[.,]0+)?\\s*(?:R|Ω|Ω|ohms?)?', c['value'], re.I) and (len(ends) == 2):
-            (a, b) = (p['net_id'] for p in ends)
+        if (
+            re.match("^R\\d", c.get("original_ref", ref), re.I)
+            and re.fullmatch("0(?:[.,]0+)?\\s*(?:R|Ω|Ω|ohms?)?", c["value"], re.I)
+            and (len(ends) == 2)
+        ):
+            (a, b) = (p["net_id"] for p in ends)
             parent[root(a)] = root(b)
-            bridges.append({'ref': ref, 'net_ids': [a, b]})
+            bridges.append({"ref": ref, "net_ids": [a, b]})
     groups = {}
     for nid in parent:
         groups.setdefault(root(nid), []).append(nid)
-    return {'component_pins': pins, 'zero_ohm_bridges': bridges, 'equivalent_net_groups': [sorted(g) for g in groups.values() if len(g) > 1], 'rule': 'Only explicit zero-ohm resistors establish equivalence. Other resistor, diode and transistor paths retain their electrical behavior.'}
+    return {
+        "component_pins": pins,
+        "zero_ohm_bridges": bridges,
+        "equivalent_net_groups": [sorted(g) for g in groups.values() if len(g) > 1],
+        "rule": "Only explicit zero-ohm resistors establish equivalence. Other resistor, diode and transistor paths retain their electrical behavior.",
+    }
+
 
 def zero_ohm_aliases(graph):
     """Display aliases are derived from actual explicit zero-ohm bridges only."""
     aliases = []
-    for bridge in electrical_facts(graph)['zero_ohm_bridges']:
-        ends = bridge['net_ids']
+    for bridge in electrical_facts(graph)["zero_ohm_bridges"]:
+        ends = bridge["net_ids"]
         if ends[0] == ends[1]:
             continue
 
         def label_priority(nid):
-            return (bool(re.match('^(?:Net|[RCDQ]\\d)', graph['nets'][nid]['name'], re.I)), nid)
+            return (
+                bool(re.match("^(?:Net|[RCDQ]\\d)", graph["nets"][nid]["name"], re.I)),
+                nid,
+            )
+
         (target, source) = sorted(ends, key=label_priority)
         if source not in {a.from_net for a in aliases}:
-            aliases.append(Alias(from_net=source, to_net=target, via_component=bridge['ref']))
+            aliases.append(
+                Alias(from_net=source, to_net=target, via_component=bridge["ref"])
+            )
     return aliases
 
 
@@ -85,35 +106,63 @@ Do not invent part identities or supply ranges. Do not invent replacement findin
 source connection evidence. For uncertain claims state exactly what is missing.
 """
 
+
 def documentation_targets(graph):
     """Exact exported semiconductor identities, excluding unspecified values."""
-    return [ref for ref, c in graph["components"].items()
-            if re.match(r"^(Q|D)\d", c.get("original_ref", ref), re.I) and c["value"].strip()
-            and c["value"].strip().upper() not in ("N.C.", "NC", "DIODE", "TVS", "LED")]
+    return [
+        ref
+        for ref, c in graph["components"].items()
+        if re.match(r"^(Q|D)\d", c.get("original_ref", ref), re.I)
+        and c["value"].strip()
+        and c["value"].strip().upper() not in ("N.C.", "NC", "DIODE", "TVS", "LED")
+    ]
 
-def extend_decomposition(graph, value, check_identity_conflicts=False, add_cross_subsystem=True):
+
+def extend_decomposition(
+    graph, value, check_identity_conflicts=False, add_cross_subsystem=True
+):
     existing = {p.ref for p in value.ics}
     for ref in documentation_targets(graph):
         if ref not in existing:
-            value.ics.append(Part(ref=ref, part_number=graph["components"][ref]["value"],
-                manufacturer="", identity_note="Identity copied literally from WireList; verify exact package.",
-                identity_ambiguous=False))
+            value.ics.append(
+                Part(
+                    ref=ref,
+                    part_number=graph["components"][ref]["value"],
+                    manufacturer="",
+                    identity_note="Identity copied literally from WireList; verify exact package.",
+                    identity_ambiguous=False,
+                )
+            )
     # One deliberate cross-component pass supplements the model's decomposition.
     name = "Cross-subsystem connectivity review"
     if add_cross_subsystem and name not in {s.name for s in value.subsystems}:
-        value.subsystems.append(Subsystem(name=name, refs=list(graph["components"]),
-            purpose="Trace complete feedback, reference, source-switching and interface paths; check all selector states."))
+        value.subsystems.append(
+            Subsystem(
+                name=name,
+                refs=list(graph["components"]),
+                purpose="Trace complete feedback, reference, source-switching and interface paths; check all selector states.",
+            )
+        )
     value.aliases = zero_ohm_aliases(graph)
     if check_identity_conflicts:
         for part in value.ics:
             c = graph["components"][part.ref]
             footprint = c["footprint"].strip().upper()
             # A named part in the footprint field is different from a geometry code.
-            geometry = re.match(r"^(QFN|SOT|SON|SOP|SOIC|BGA|LQFP|TSSOP|TQFP|LFCSP|DIP|TO-|DO-|CAP|RES|IND)", footprint)
+            geometry = re.match(
+                r"^(QFN|SOT|SON|SOP|SOIC|BGA|LQFP|TSSOP|TQFP|LFCSP|DIP|TO-|DO-|CAP|RES|IND)",
+                footprint,
+            )
             looks_like_part = re.fullmatch(r"[A-Z]+\d+[A-Z0-9_-]+", footprint)
-            number = re.sub(r"[^A-Z0-9]", "", c["value"].upper().split('-')[0])
-            if number and looks_like_part and not geometry and number not in re.sub(r"[^A-Z0-9]", "", footprint):
+            number = re.sub(r"[^A-Z0-9]", "", c["value"].upper().split("-")[0])
+            if (
+                number
+                and looks_like_part
+                and not geometry
+                and number not in re.sub(r"[^A-Z0-9]", "", footprint)
+            ):
                 part.identity_ambiguous = True
                 part.identity_note = f"Conflicting exported identity: value {c['value']} versus component-like footprint {c['footprint']}. Neither establishes the fitted variant; resolve before exact pin-function claims."
+
 
 VERIFY_PROMPT += "\n" + CONFIDENCE_RULES

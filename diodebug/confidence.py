@@ -1,18 +1,20 @@
 """Shared evidence-based confidence policy for schematic findings."""
 
 CONFIDENCE_LEVELS = {
-    'high': 'Exact component/package and connectivity verified; applicable manufacturer requirements and failure conditions established; relevant exceptions checked. No unresolved assumption could invalidate the diagnosis.',
-    'medium': 'The mechanism has substantial evidence, but a consequential operating condition remains unverified. State the condition and make the diagnosis conditional on it.',
-    'low': 'A plausible concern with missing or conflicting evidence. Present it as requiring investigation and identify the information needed to resolve it.',
+    "high": "Exact component/package and connectivity verified; applicable manufacturer requirements and failure conditions established; relevant exceptions checked. No unresolved assumption could invalidate the diagnosis.",
+    "medium": "The mechanism has substantial evidence, but a consequential operating condition remains unverified. State the condition and make the diagnosis conditional on it.",
+    "low": "A plausible concern with missing or conflicting evidence. Present it as requiring investigation and identify the information needed to resolve it.",
 }
 
 CONFIDENCE_DESCRIPTION = (
-    'Confidence measures how strongly available evidence establishes this defect, '
-    'not its severity, model certainty or a calibrated probability. '
-    + ' '.join(f'{level}: {meaning}' for level, meaning in CONFIDENCE_LEVELS.items())
+    "Confidence measures how strongly available evidence establishes this defect, "
+    "not its severity, model certainty or a calibrated probability. "
+    + " ".join(f"{level}: {meaning}" for level, meaning in CONFIDENCE_LEVELS.items())
 )
 
-CONFIDENCE_RULES = CONFIDENCE_DESCRIPTION + """
+CONFIDENCE_RULES = (
+    CONFIDENCE_DESCRIPTION
+    + """
 Apply this rubric to every finding and every verification decision. Severity is the
 consequence IF the diagnosis is true; a potentially Critical consequence does not
 justify high confidence. Quotes, agreement between agents and successful tool calls
@@ -33,3 +35,4 @@ low confidence even if a detector originally chose medium or high. Consolidation
 must preserve these qualifications and must not upgrade confidence merely by
 merging duplicate claims. Do not invent numerical probabilities for these labels.
 """
+)

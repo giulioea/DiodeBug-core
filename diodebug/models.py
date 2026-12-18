@@ -1,6 +1,7 @@
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class StrictModel(BaseModel):
@@ -44,6 +45,7 @@ class Decomposition(StrictModel):
 
 class BaselineDecomposition(StrictModel):
     """Circuit planning response for the standard workflow."""
+
     summary: str
     ics: list[Part]
     subsystems: list[Subsystem]
@@ -101,9 +103,18 @@ class WebDatasheetCitation(StrictModel):
     @classmethod
     def public_document_url(cls, value):
         from urllib.parse import urlsplit
+
         parsed = urlsplit(value)
-        if parsed.scheme not in ("https", "http") or not parsed.netloc or parsed.username or parsed.password or any(c.isspace() for c in value):
-            raise ValueError("Use a public HTTP(S) document URL without credentials or whitespace.")
+        if (
+            parsed.scheme not in ("https", "http")
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+            or any(c.isspace() for c in value)
+        ):
+            raise ValueError(
+                "Use a public HTTP(S) document URL without credentials or whitespace."
+            )
         return value
 
 
@@ -126,7 +137,7 @@ class TaskReview(StrictModel):
 
 class CompletedCheck(StrictModel):
     check: str = Field(min_length=1)
-    status: Literal['pass', 'fail', 'unknown']
+    status: Literal["pass", "fail", "unknown"]
     evidence: str = Field(min_length=1)
 
 
@@ -138,13 +149,13 @@ class VerificationEvidence(StrictModel):
     document_id: str
     page: int = Field(ge=1)
     quote: str = Field(min_length=12)
-    role: Literal['support', 'counterevidence', 'applicability']
+    role: Literal["support", "counterevidence", "applicability"]
     applicability: str = Field(min_length=1)
 
 
 class EvidenceDecision(StrictModel):
     source_id: str
-    decision: Literal['retain', 'reject', 'uncertain']
+    decision: Literal["retain", "reject", "uncertain"]
     reason: str = Field(min_length=1)
     exception_check: str = Field(min_length=1)
     evidence: list[VerificationEvidence]
@@ -182,15 +193,15 @@ def response_schema(model):
             for item in node:
                 restrict(item)
         elif isinstance(node, dict):
-            properties = node.get('properties', {})
-            for key in ('web_datasheet_citations', 'web_documents'):
+            properties = node.get("properties", {})
+            for key in ("web_datasheet_citations", "web_documents"):
                 properties.pop(key, None)
-                if key in node.get('required', []):
-                    node['required'].remove(key)
+                if key in node.get("required", []):
+                    node["required"].remove(key)
             for child in node.values():
                 restrict(child)
 
     restrict(schema)
-    for key in ('WebDatasheetCitation', 'WebDocumentReview'):
-        schema.get('$defs', {}).pop(key, None)
+    for key in ("WebDatasheetCitation", "WebDocumentReview"):
+        schema.get("$defs", {}).pop(key, None)
     return schema

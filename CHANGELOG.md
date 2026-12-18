@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Added optional Brave Search for automatic datasheet PDF discovery in API reviews.
+- Disabled Gemini's Google Search grounding while retaining the adapter code.
+- Documented the review architecture, vendor CLI billing, and datasheet discovery.
+- Added Ruff formatting and lint checks to CI.
+
+## 0.2.2
+
+- Added an environment configuration example for local API reviews.
+
 ## 0.2.1
 
 - Removed hosted account, authentication, and beta configuration from the local CLI.

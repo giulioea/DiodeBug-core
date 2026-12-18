@@ -24,7 +24,7 @@ Issues = "https://github.com/giulioea/DiodeBug-core/issues"
 Changelog = "https://github.com/giulioea/DiodeBug-core/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10"]
+test = ["pytest>=8,<10", "ruff==0.17.1"]
 
 [project.scripts]
 diodebug = "diodebug.__main__:main"
@@ -34,6 +34,12 @@ packages = ["diodebug"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.hatch.version]
 path = "diodebug/__init__.py"

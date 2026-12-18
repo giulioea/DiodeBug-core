@@ -20,6 +20,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install '.[test]'
+      - run: ruff check .
+      - run: ruff format --check .
       - run: python -m pytest -q
       - run: diodebug --version
       - run: diodebug inspect examples/minimal-inverter.json
