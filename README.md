@@ -5,12 +5,10 @@ structured way to review PCB netlists against component datasheets. Finding one
 wrong pin connection or an incompatible component variant early can save a
 prototype spin and avoid rework in production.
 
-As models improve, DiodeBug gives them the circuit context and evidence they
-need to make better findings. It normalizes connectivity, helps identify fitted
-parts, checks references against the input, and writes Markdown and JSON reports
-you can inspect. Review the findings and coverage before making production
-decisions. Use DiodeBug alongside your usual electrical rule checks, simulation,
-bench testing, and engineering sign-off.
+As models improve, DiodeBug aims to give them the best circuit context and evidence they
+need to make the best findings. It checks connectivity, helps identify fitted
+parts, checks references against the input, and writes Markdown reports
+you can inspect.
 
 [Visit diodebug.com](https://diodebug.com/) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 

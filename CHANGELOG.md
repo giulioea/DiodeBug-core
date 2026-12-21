@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Simplified the README introduction.
+
 ## 0.3.0
 
 - Added optional Brave Search for automatic datasheet PDF discovery in API reviews.
