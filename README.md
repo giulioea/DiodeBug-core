@@ -14,13 +14,20 @@ you can inspect.
 
 ## Quick start
 
-Use Python 3.11 or newer and install [uv](https://docs.astral.sh/uv/getting-started/installation/)
-on macOS or Linux.
+### Requirements
+
+- **OS & Python:** macOS or Linux with **Python 3.11+**.
+- **Installer:** [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or `pip`. All Python dependencies (`httpx`, `pydantic`, `pypdf`, `pypdfium2`, `pillow`, `google-genai`, etc.) are installed automatically from `pyproject.toml`.
+- **Provider credentials (depending on mode):**
+  - `diodebug inspect`: none (fully offline).
+  - `--backend codex` / `--backend antigravity`: the respective vendor CLI installed and signed in.
+  - `--backend gemini`: `GEMINI_API_KEY` (plus optional `BRAVE_SEARCH_API_KEY` for automatic datasheet discovery).
+  - `--backend openrouter`: `OPENROUTER_API_KEY` (plus optional `BRAVE_SEARCH_API_KEY`).
 
 ```sh
 git clone https://github.com/giulioea/DiodeBug-core.git
 cd DiodeBug-core
-uv tool install .
+uv tool install .   # or: python3 -m pip install .
 diodebug --version
 diodebug inspect examples/minimal-inverter.json
 ```
@@ -78,14 +85,16 @@ number and, when available, the manufacturer to Brave. DiodeBug then tries the
 candidate PDF links and checks whether the document covers the part. Brave
 requests use the plan associated with your Brave API key.
 
-**Google Search grounding remains in the source and is disabled.** Google's
-terms restrict extracting grounded links to identify destinations for automated
-retrieval. DiodeBug needs to download and validate the original PDFs, so it
-uses separate discovery from Gemini generation. Gemini reviews remain
-available. With no Brave key, Gemini can use links in the netlist and reports
-missing evidence when those links are insufficient. OpenRouter retains its
-Exa search fallback when no Brave key is set. Codex and Antigravity reviews
-use the PDFs you supply.
+**Google Search grounding is disabled by default, though its adapter code remains in the repository**
+(implemented in `diodebug/gemini_provider.py` and bypassed in `diodebug/datasheets.py`).
+Google's Grounding with Google Search terms restrict extracting grounded links to
+identify destinations for automated retrieval and apply a separate 30-day data
+retention policy. Because DiodeBug downloads and validates original PDFs, it uses
+Brave Search instead of Google grounding by default. Gemini reviews remain
+available: without a Brave key, Gemini uses datasheet links already present in
+the netlist and reports missing evidence when those links are insufficient.
+OpenRouter retains its Exa search fallback when no Brave key is set. Codex and
+Antigravity reviews use the PDFs you supply.
 
 [Brave Search API](https://brave.com/search/api/) · [Google Search grounding terms](https://aistudio.google.com/docs/terms#grounding-with-google-search)
 
