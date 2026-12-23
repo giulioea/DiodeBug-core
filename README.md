@@ -113,6 +113,24 @@ from your CAD tool and use `diodebug inspect PATH` to check it locally.
 Text inputs are limited to 2 MiB. KiCad XML, SPICE, and native schematic or
 PCB layout files are unsupported as direct inputs.
 
+### How to export a netlist
+
+**Altium Designer**
+
+1. Open a schematic sheet of your project.
+2. Select **File → Export → Netlist Schematics**.
+3. Choose a filename and destination folder, then click **Save**.
+4. In the *Export Netlist* dialog, set **Scope = Project** and **Netlist Format = EDIF Netlist**, then confirm.
+5. Pass the exported file to `diodebug inspect` or `diodebug review`.
+
+**KiCad**
+
+1. Open your project schematic.
+2. Select **File → Export → Netlist**.
+3. Choose **KiCad Netlist** as the format.
+4. Make sure **Scope = Entire Schematic** is selected.
+5. Export the file and pass it to `diodebug inspect` or `diodebug review`.
+
 ## Development and license
 
 DiodeBug Core was developed with the help of OpenAI GPT and Google Gemini models.

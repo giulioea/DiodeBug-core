@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Added short Altium Designer and KiCad netlist export instructions to the README.
+
 ## 0.3.2
 
 - Documented runtime requirements per mode in the README and clarified why Brave Search is used instead of Google Search grounding.
