@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from pydantic import Field
 
+from .issue_grouping import GROUPING_PROMPT, IssueGroups, validate_groups
 from .models import StrictModel
 from .pdf_processing import MAX_PDF_BYTES, read_document
 from .provider import ProviderError
@@ -94,6 +95,15 @@ def native_review(backend, graph, description, pdf_paths, model=None, *, verbose
                 raise ProviderError(
                     "Agent report contains a citation that does not match the supplied evidence."
                 )
+    if len(report.findings) > 1:
+        try:
+            report.findings = group_native_findings(
+                backend, report.findings, model, verbose
+            )
+        except (ProviderError, ValueError):
+            report.limitations.append(
+                "Issue grouping did not complete. Similar findings may appear separately."
+            )
     if not documents:
         report.limitations.insert(
             0, "No datasheets were supplied. Device requirements may be unverified."
@@ -103,6 +113,47 @@ def native_review(backend, graph, description, pdf_paths, model=None, *, verbose
             0, "Some datasheet text was omitted to fit the agent input limit."
         )
     return report
+
+
+def group_native_findings(backend, findings, model, verbose):
+    payload = [
+        {"index": index, **finding.model_dump()}
+        for index, finding in enumerate(findings, 1)
+    ]
+    prompt = (
+        GROUPING_PROMPT
+        + "\nUse the supplied explanation as evidence. Where no corrective action "
+        "is supplied, use 'No corrective action supplied' as the recommendation. "
+        "Do not run commands, make network requests, delegate, or access files."
+        + "\n\n"
+        + json.dumps(payload, ensure_ascii=False)
+    )
+    grouping = run_native_agent(
+        backend, prompt, model, verbose=verbose, schema=IssueGroups
+    )
+    validate_groups(grouping, len(findings))
+    merged_at = {}
+    grouped_indices = set()
+    for group in grouping.groups:
+        indices = sorted(group.finding_indices)
+        members = [findings[index - 1] for index in indices]
+        citations = {
+            citation.model_dump_json(): citation
+            for member in members
+            for citation in member.citations
+        }
+        merged_at[indices[0]] = AgentFinding(
+            title=group.title,
+            explanation=group.evidence,
+            refs=list(dict.fromkeys(ref for member in members for ref in member.refs)),
+            citations=list(citations.values()),
+        )
+        grouped_indices.update(indices)
+    return [
+        merged_at.get(index, finding)
+        for index, finding in enumerate(findings, 1)
+        if index in merged_at or index not in grouped_indices
+    ]
 
 
 def native_failure(message, details, verbose):
@@ -131,7 +182,7 @@ def native_failure(message, details, verbose):
     )
 
 
-def run_native_agent(backend, prompt, model, *, verbose=False):
+def run_native_agent(backend, prompt, model, *, verbose=False, schema=AgentReport):
     binary_name = "agy" if backend == "antigravity" else "codex"
     binary = shutil.which(binary_name)
     if not binary:
@@ -159,7 +210,7 @@ def run_native_agent(backend, prompt, model, *, verbose=False):
     try:
         with TemporaryDirectory(prefix="diodebug-agent-") as directory:
             cwd = Path(directory)
-            schema = json.dumps(AgentReport.model_json_schema())
+            schema_json = json.dumps(schema.model_json_schema())
             if backend == "codex":
                 status = subprocess.run(
                     [binary, "login", "status"],
@@ -178,7 +229,7 @@ def run_native_agent(backend, prompt, model, *, verbose=False):
                         "Sign in to Codex with ChatGPT before using the subscription backend."
                     )
                 schema_path = cwd / "report-schema.json"
-                schema_path.write_text(schema, encoding="utf-8")
+                schema_path.write_text(schema_json, encoding="utf-8")
                 output = cwd / "report.json"
                 command = [
                     binary,
@@ -210,7 +261,7 @@ def run_native_agent(backend, prompt, model, *, verbose=False):
                     "--output-format",
                     "stream-json",
                     "--json-schema",
-                    schema,
+                    schema_json,
                 ]
                 prompt = (
                     json.dumps({"event": "user", "message": {"content": prompt}}) + "\n"
@@ -252,9 +303,9 @@ def run_native_agent(backend, prompt, model, *, verbose=False):
                     )
                 raw = envelope.get("structured_output") or envelope["response"]
             return (
-                AgentReport.model_validate_json(raw)
+                schema.model_validate_json(raw)
                 if isinstance(raw, str)
-                else AgentReport.model_validate(raw)
+                else schema.model_validate(raw)
             )
     except subprocess.TimeoutExpired as error:
         raise ProviderError(

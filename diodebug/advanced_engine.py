@@ -14,6 +14,7 @@ from .engine import (
 )
 from .evidence import ScopedEvidence
 from .focused_context import SCOPE_RULES, focused_context
+from .issue_grouping import group_issues
 from .models import (
     BaselineDecomposition,
     Decomposition,
@@ -358,6 +359,12 @@ class AdvancedEngine:
         decisions, limitations = self.verify_sources(review, sources, parts, documents)
         self.core.stage(rid, "assembly")
         final = assemble_report(sources, decisions)
+        try:
+            final = group_issues(self.provider, review, final)
+        except (ProviderError, ValueError):
+            final.limitations.append(
+                "Issue grouping did not complete. Similar findings may appear separately."
+            )
         final.limitations.extend(limitations)
         if (folder / "interface-plan.json").exists():
             plan = json.loads((folder / "interface-plan.json").read_text())

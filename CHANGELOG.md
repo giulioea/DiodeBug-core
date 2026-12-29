@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Group overlapping findings by electrical issue before writing API and local agent reports.
+
 ## 0.3.3
 
 - Added short Altium Designer and KiCad netlist export instructions to the README.

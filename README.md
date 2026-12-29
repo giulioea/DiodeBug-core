@@ -54,6 +54,8 @@ PDFs to the agent. DiodeBug checks reported component references and any quoted
 citations against the supplied material. Use `--model` to select a model your
 vendor CLI offers and `--verbose` to see diagnostics if it fails.
 
+Reviews with multiple findings use a final model call to group repeated observations about the same electrical issue. The report keeps the original component references and citations.
+
 [Codex non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode) · [Antigravity headless mode](https://antigravity.google/docs/cli/headless/)
 
 ## Review with the Gemini or OpenRouter API

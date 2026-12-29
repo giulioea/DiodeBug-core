@@ -233,10 +233,8 @@ def assemble_report(sources, decisions):
             grouped[key] = finding
     retained = sum(len(f.source_ids) for f in grouped.values())
     return Consolidation(
-        summary=f"{retained} accepted source records retained in {len(grouped)} findings after verification dispositions. Overlapping reviews may describe the same physical mechanism.",
+        summary=f"{retained} accepted source records retained in {len(grouped)} findings after verification.",
         findings=list(grouped.values()),
         dismissed=dismissed,
-        limitations=[
-            "Report assembly preserves accepted scoped-review statements. Only identical records are combined; semantic duplicates can remain. No model consolidation output is used."
-        ],
+        limitations=[],
     )
